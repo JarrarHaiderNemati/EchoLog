@@ -1,0 +1,25 @@
+const assert=require('node:assert/strict');
+const vm=require('node:vm'); const fs=require('node:fs');
+let t=0, tick, events=[], listeners={};
+let video={currentTime:0,duration:100,paused:false,ended:false,seeking:false,playbackRate:1};
+let location={href:'https://www.youtube.com/watch?v=example',hostname:'www.youtube.com'};
+const document={title:'Test Kalam - YouTube',querySelector(s){return s==='video'?video:null},addEventListener(type,fn){listeners[type]=fn}};
+vm.runInNewContext(fs.readFileSync('BrowserExtension/classifier.js','utf8')+'\n'+fs.readFileSync('BrowserExtension/tracker.js','utf8'),{URL,location,document,performance:{now:()=>t},setInterval:fn=>{tick=fn},crypto:{randomUUID:()=>String(events.length+1)},chrome:{runtime:{sendMessage:(msg,cb)=>{events.push(msg.event);cb({ok:true})},lastError:null}}});
+function seconds(n,advance=true){for(let i=0;i<n;i++){t+=1000;if(advance)video.currentTime++;tick();}}
+tick();
+seconds(15);assert.equal(events.length,0);
+video.paused=true;seconds(20,false);assert.equal(events.length,0);
+video.paused=false;seconds(16);assert.equal(events.length,1);
+seconds(20);assert.equal(events.length,1);
+video.currentTime=0;tick();seconds(30);assert.equal(events.length,2);
+location.href='https://www.youtube.com/watch?v=second';video.currentTime=0;tick();
+video.currentTime=80;seconds(1,false);assert.equal(events.length,2);
+seconds(30);assert.equal(events.length,3);
+assert.equal(events[0].title,'Test Kalam');
+location.href='https://www.youtube.com/watch?v=background';video.currentTime=0;tick();
+t+=35000;video.currentTime=35;listeners.timeupdate({type:'timeupdate',target:video});assert.equal(events.length,4);
+location.href='https://www.youtube.com/watch?v=seek';video.currentTime=0;tick();
+t+=40000;video.currentTime=60;listeners.seeking({type:'seeking',target:video});assert.equal(events.length,4);
+location.href='https://www.youtube.com/watch?v=cricket';document.title='Pat Cummins cricket highlights - YouTube';video.currentTime=0;tick();seconds(40);assert.equal(events.length,4);
+location.href='https://www.youtube.com/watch?v=kalam';document.title='New Naat - YouTube';video.currentTime=0;tick();seconds(31);assert.equal(events.length,5);
+console.log('PASS: threshold, pause, duplicate prevention, replay, seeking, and title extraction');

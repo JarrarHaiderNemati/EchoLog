@@ -1,0 +1,15 @@
+# macOS metadata and build output
+.DS_Store
+.build/
+.build-cache/
+*.app/
+*.backup/
+ArchivedBuilds/
+*.zip
+# Local listening data, credentials and environment
+listening.json
+.env
+.env.*
+*.local
+# Compiled tests
+tests/model-test*
